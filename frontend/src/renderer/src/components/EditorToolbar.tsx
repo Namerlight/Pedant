@@ -50,7 +50,7 @@ function Divider(): React.JSX.Element {
   return <div className="tb-divider" />
 }
 
-function EditorToolbar(props: { editor: Editor }): React.JSX.Element {
+function EditorToolbar(props: { editor: Editor; disabled: boolean }): React.JSX.Element {
   const editor = props.editor
 
   // useState = a variable that, when changed with its setter, redraws the component.
@@ -116,7 +116,7 @@ function EditorToolbar(props: { editor: Editor }): React.JSX.Element {
   }
 
   return (
-    <div className="editor-toolbar">
+    <fieldset className="editor-toolbar" disabled={props.disabled}>
       <ToolbarButton
         title="Undo"
         disabled={!state.canUndo}
@@ -131,7 +131,6 @@ function EditorToolbar(props: { editor: Editor }): React.JSX.Element {
       >
         <Redo2 size={16} />
       </ToolbarButton>
-
       <Divider />
 
       <select
@@ -261,7 +260,7 @@ function EditorToolbar(props: { editor: Editor }): React.JSX.Element {
           </ToolbarButton>
         </>
       )}
-    </div>
+    </fieldset>
   )
 }
 

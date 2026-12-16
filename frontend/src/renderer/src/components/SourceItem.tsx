@@ -1,11 +1,44 @@
-// One line in the Sources panel.
-// A React "component" is just a function that returns HTML-like markup (JSX).
-// "props" are the arguments passed in, like <SourceItem text="..." />.
+// One line in the Sources panel: an icon, the source's title, and a small remove button.
+// The icon is a spinner while processing, then a globe / book / text file icon once it's done.
+import { BookOpen, FileText, Globe, LoaderCircle, Trash2 } from 'lucide-react'
 
-function SourceItem(props: { text: string }): React.JSX.Element {
-  // {props.text} inserts a JS value into the markup.
-  // In JSX we write "className" instead of "class".
-  return <p className="source-item">{props.text}</p>
+function SourceItem(props: {
+  source: Source
+  onClick: () => void
+  onDelete: () => void
+}): React.JSX.Element {
+  const { source } = props
+  const processing = source.status === 'processing'
+  const Icon = processing
+    ? LoaderCircle
+    : source.kind === 'epub'
+      ? BookOpen
+      : source.kind === 'text'
+        ? FileText
+        : Globe
+
+  return (
+    <div className={'source-item' + (processing ? ' processing' : '')}>
+      <button
+        type="button"
+        className="source-open"
+        title={processing ? 'Processing… ' + source.ref : source.ref}
+        onClick={props.onClick}
+      >
+        <Icon size={13} className="source-icon" />
+        <span>{source.title}</span>
+      </button>
+      <button
+        type="button"
+        className="source-delete"
+        title={'Remove ' + source.title}
+        aria-label={'Remove ' + source.title}
+        onClick={props.onDelete}
+      >
+        <Trash2 size={12} />
+      </button>
+    </div>
+  )
 }
 
 export default SourceItem

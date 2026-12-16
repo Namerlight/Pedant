@@ -107,6 +107,38 @@ input:focus {
   color: var(--accent);
 }
 
+.feedback-recheck-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--divider);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.feedback-recheck-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.feedback-recheck-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 /* ---------- The three columns ---------- */
 .panels {
   flex: 1; /* fill remaining height */
@@ -145,6 +177,14 @@ input:focus {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0; /* lets a long title shrink instead of pushing the "+" out */
+}
+
+/* Long titles (e.g. a book name) end in "…" instead of wrapping. */
+.panel-title-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* The little rounded number next to a panel title (colors set in PanelHeader.tsx). */
@@ -176,18 +216,180 @@ input:focus {
 }
 
 /* ---------- Sources ---------- */
-/* Each source has a thin secondary-accent line on its left. */
+/* Each source row has a thin secondary-accent line on its left, an open button, and a small delete button. */
 .source-item {
-  font-size: 12px;
-  overflow-wrap: anywhere; /* break long URLs, but keep normal words whole */
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  color: var(--text);
   margin: 0 0 6px;
-  padding: 4px 8px;
   border-left: 2px solid var(--accent-2);
   border-radius: 0 4px 4px 0;
 }
 
 .source-item:hover {
   background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+}
+
+.source-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  overflow-wrap: anywhere; /* break long URLs, but keep normal words whole */
+  padding: 4px 4px 4px 8px;
+}
+
+.source-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent-2);
+}
+
+.source-delete {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.source-item:hover .source-delete {
+  opacity: 1;
+}
+
+.source-delete:hover {
+  background: var(--hover);
+  color: #f85149;
+}
+
+/* Still being processed by the backend: dimmed, muted line, spinning icon. */
+.source-item.processing {
+  color: var(--text-muted);
+  border-left-color: var(--divider);
+}
+
+.source-item.processing .source-open {
+  cursor: progress;
+}
+
+.source-item.processing .source-icon {
+  color: var(--text-muted);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Book details: one dropdown per character. */
+.character {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.character summary {
+  padding: 4px 8px;
+  border-left: 2px solid var(--accent-2);
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+}
+
+.character summary:hover {
+  background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+}
+
+.character-count {
+  margin-left: 6px;
+  color: var(--text-muted);
+}
+
+.character ul {
+  margin: 4px 0 8px;
+  padding-left: 22px;
+  color: var(--text-muted);
+}
+
+.character li {
+  margin-bottom: 4px;
+}
+
+/* The "+" menu drops down from the top-right of the Sources panel. */
+.sources-panel {
+  position: relative;
+}
+
+.add-menu {
+  position: absolute;
+  top: 46px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: var(--bg-panel);
+}
+
+.add-menu button,
+.url-form button {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-menu button:hover,
+.url-form button:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.url-form {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.url-form input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  background: var(--bg-editor);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.source-status {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* ---------- Editor ---------- */
@@ -212,6 +414,54 @@ input:focus {
 
 .feedback-card p {
   margin: 0 0 10px;
+}
+
+.feedback-evidence {
+  margin: 0 0 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--divider);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Speaker chip on the left, style score on the right. */
+.feedback-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.feedback-score {
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* Dialogue lines and prose fact checks highlighted by the backend. */
+.dialogue-highlight {
+  background: color-mix(in srgb, var(--card-canon) 30%, transparent);
+  border-radius: 3px;
+}
+
+.fact-highlight {
+  background: color-mix(in srgb, var(--card-factcheck) 30%, transparent);
+  border-radius: 3px;
+}
+
+/* "Loading speaker model…" line at the top of the Feedback panel. */
+.model-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.model-status-icon {
+  animation: spin 1s linear infinite;
 }
 
 .link-chip {

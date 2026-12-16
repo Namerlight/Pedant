@@ -1,7 +1,97 @@
-import { app, shell, BrowserWindow } from 'electron'
+import { app, shell, BrowserWindow, dialog, ipcMain } from 'electron'
+import { spawn } from 'child_process'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+
+const backendUrl = 'http://127.0.0.1:8000'
+
+// Starts the FastAPI backend (../backend) with uv and resolves once /health answers.
+// Loading the embedding model takes a few seconds, so requests wait on this.
+function startBackend(): Promise<void> {
+  const backend = spawn(
+    'uv',
+    // -X utf8: ModernBookNLP opens its input files without an encoding.
+    ['run', 'python', '-X', 'utf8', '-m', 'uvicorn', 'main:app', '--port', '8000'],
+    {
+      cwd: join(app.getAppPath(), '..', 'backend'),
+      stdio: 'inherit'
+    }
+  )
+  app.on('will-quit', () => backend.kill())
+
+  return new Promise((resolve) => {
+    const poll = (): void => {
+      fetch(backendUrl + '/health')
+        .then(() => resolve())
+        .catch(() => setTimeout(poll, 500))
+    }
+    poll()
+  })
+}
+
+// GET when there is no body or method, POST JSON when body is given, or custom method (e.g. DELETE).
+async function backendRequest(
+  backendReady: Promise<void>,
+  path: string,
+  body?: object,
+  method?: string
+): Promise<unknown> {
+  await backendReady
+  const options: RequestInit | undefined = body
+    ? {
+        method: method ?? 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      }
+    : method
+      ? { method }
+      : undefined
+  const response = await fetch(backendUrl + path, options)
+  if (!response.ok) throw new Error(await response.text())
+  return response.json()
+}
+
+function registerSourceHandlers(backendReady: Promise<void>): void {
+  ipcMain.handle('backend:health', () => backendRequest(backendReady, '/health'))
+  ipcMain.handle('sources:list', () => backendRequest(backendReady, '/sources'))
+  ipcMain.handle('sources:delete', (_, sourceId: string) =>
+    backendRequest(backendReady, '/sources?source_id=' + encodeURIComponent(sourceId), undefined, 'DELETE')
+  )
+  ipcMain.handle('sources:characters', (_, sourceId: string) =>
+    backendRequest(backendReady, '/characters?source_id=' + encodeURIComponent(sourceId))
+  )
+  ipcMain.handle('sources:add-webpage', (_, url: string) =>
+    backendRequest(backendReady, '/sources/webpage', { url })
+  )
+  ipcMain.handle('sources:add-epub', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Add Ebook',
+      filters: [{ name: 'EPUB', extensions: ['epub'] }],
+      properties: ['openFile']
+    })
+    if (result.canceled) return null
+    return backendRequest(backendReady, '/sources/epub', { path: result.filePaths[0] })
+  })
+  ipcMain.handle('sources:add-text', async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Add Text File',
+      filters: [{ name: 'Text and Markdown', extensions: ['txt', 'md', 'markdown'] }],
+      properties: ['openFile']
+    })
+    if (result.canceled) return null
+    return backendRequest(backendReady, '/sources/text', { path: result.filePaths[0] })
+  })
+  ipcMain.handle('dialogue:attribute', (_, paragraphs: string[]) =>
+    backendRequest(backendReady, '/dialogue/attribute', { paragraphs })
+  )
+  ipcMain.handle('facts:check', (_, paragraphs: string[]) =>
+    backendRequest(backendReady, '/facts/check', { paragraphs })
+  )
+  ipcMain.handle('checks:all', (_, paragraphs: string[]) =>
+    backendRequest(backendReady, '/check/all', { paragraphs })
+  )
+}
 
 function createWindow(): void {
   // Create the browser window.
@@ -55,6 +145,7 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
+  registerSourceHandlers(startBackend())
   createWindow()
 
   app.on('activate', function () {
