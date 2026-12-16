@@ -210,11 +210,11 @@ def main(arguments: argparse.Namespace) -> None:
         f'{len(validation_examples):,} classifiable lines.'
     )
     split_counts = {}
-    for split_name, split_records in (
+    for split_name, records_for_split in (
         ('training', training_records),
         ('validation', validation_records),
     ):
-        for record in split_records:
+        for record in records_for_split:
             counts = split_counts.setdefault(
                 record['dataset'],
                 {'training': 0, 'validation': 0},
@@ -351,6 +351,9 @@ def main(arguments: argparse.Namespace) -> None:
         f'Training complete. Best validation loss={best_validation_loss:.4f} '
         f'at epoch {best_epoch}; saved to {arguments.output_directory}.'
     )
+    for handler in logger.handlers[:]:
+        logger.removeHandler(handler)
+        handler.close()
 
 
 if __name__ == '__main__':
