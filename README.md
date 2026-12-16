@@ -22,16 +22,10 @@ cd backend && uv sync
 
 ## Run
 
-Backend (in one terminal):
-
-```bash
-cd backend
-uv run uvicorn main:app --reload --host 127.0.0.1 --port 8765
-```
-
-Frontend (in another terminal):
+Start from the frontend directory. Electron starts the backend automatically.
 
 ```bash
 cd frontend
 npm run dev
 ```
+

@@ -12,7 +12,6 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 import ingest
 from character_modelling import process_characters
 from facts_modelling.extract_facts import extract_claims
-from utilities.embeddings import encode_texts
 
 nli_model_name = os.environ.get('PEDANT_NLI_MODEL', 'tasksource/ModernBERT-base-nli')
 candidate_limit = 50
@@ -29,6 +28,13 @@ nli_tokenizer = None
 nli_model = None
 nli_device = 'cpu'
 label_indices: dict[str, int] = {}
+
+
+def encode_texts(texts: list[str]) -> list[list[float]]:
+    """Encode strings into L2-normalized 384-d vectors."""
+    if not texts:
+        return []
+    return ingest.embedding_model.encode(texts, normalize_embeddings=True).tolist()
 
 
 def load() -> None:

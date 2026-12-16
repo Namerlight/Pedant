@@ -5,7 +5,7 @@ import random
 import torch
 import torch.nn as nn
 import torch.nn.functional as functional
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader
 from transformers import AutoModel, AutoTokenizer
 
 from character_modelling.data.dataset_processing import combine_and_normalize_datasets
@@ -17,17 +17,6 @@ default_output_directory = os.path.join(
     'output',
     'dialogue_embedder',
 )
-
-
-class DialogueDataset(Dataset):
-    def __init__(self, examples: list[tuple[str, int]]):
-        self.examples = examples
-
-    def __len__(self) -> int:
-        return len(self.examples)
-
-    def __getitem__(self, index: int) -> tuple[str, int]:
-        return self.examples[index]
 
 
 class SpeakerClassifier(nn.Module):
@@ -45,29 +34,7 @@ class SpeakerClassifier(nn.Module):
         return self.classifier(self.dropout(embeddings))
 
 
-def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description='Train a dialogue-style embedder.')
-    parser.add_argument('--model-name', default=model_name)
-    parser.add_argument('--output-directory', default=default_output_directory)
-    parser.add_argument('--epochs', type=int, default=3)
-    parser.add_argument('--batch-size', type=int, default=8)
-    parser.add_argument('--max-length', type=int, default=256)
-    parser.add_argument('--learning-rate', type=float, default=2e-5)
-    parser.add_argument('--seed', type=int, default=42)
-    arguments = parser.parse_args()
-    if arguments.epochs < 1:
-        parser.error('--epochs must be at least 1.')
-    if arguments.batch_size < 1:
-        parser.error('--batch-size must be at least 1.')
-    if arguments.max_length < 1:
-        parser.error('--max-length must be at least 1.')
-    if arguments.learning_rate <= 0:
-        parser.error('--learning-rate must be greater than 0.')
-    return arguments
-
-
-def main() -> None:
-    arguments = parse_arguments()
+def main(arguments: argparse.Namespace) -> None:
     random.seed(arguments.seed)
     torch.manual_seed(arguments.seed)
     if torch.cuda.is_available():
@@ -101,7 +68,7 @@ def main() -> None:
     model.to(device)
 
     batches = DataLoader(
-        DialogueDataset(examples),
+        examples,
         batch_size=arguments.batch_size,
         shuffle=True,
     )
@@ -112,6 +79,7 @@ def main() -> None:
         f'Training on {len(examples)} dialogue lines from '
         f'{len(speaker_ids)} dataset/work/speaker classes using {device}.'
     )
+
     for epoch in range(arguments.epochs):
         model.train()
         total_loss = 0.0
@@ -154,4 +122,26 @@ def main() -> None:
 
 
 if __name__ == '__main__':
-    main()
+
+    parser = argparse.ArgumentParser(description='Train a dialogue-style embedder.')
+
+    parser.add_argument('--model-name', default=model_name)
+    parser.add_argument('--output-directory', default=default_output_directory)
+    parser.add_argument('--epochs', type=int, default=3)
+    parser.add_argument('--batch-size', type=int, default=8)
+    parser.add_argument('--max-length', type=int, default=256)
+    parser.add_argument('--learning-rate', type=float, default=2e-5)
+    parser.add_argument('--seed', type=int, default=42)
+
+    arguments = parser.parse_args()
+
+    if arguments.epochs < 1:
+        parser.error('--epochs must be at least 1.')
+    if arguments.batch_size < 1:
+        parser.error('--batch-size must be at least 1.')
+    if arguments.max_length < 1:
+        parser.error('--max-length must be at least 1.')
+    if arguments.learning_rate <= 0:
+        parser.error('--learning-rate must be greater than 0.')
+
+    main(arguments)

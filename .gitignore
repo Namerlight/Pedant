@@ -11,10 +11,16 @@ __pycache__/
 .ruff_cache/
 *.log
 .env
+*_plan*
+tests/
 
 # large/local data
+backend/character_modelling/data/*/
+backend/character_modelling/output/
+backend/db/data/
+# ModernBookNLP's debug pickles
+backend/examples/
 apps/backend/data/*
 apps/backend/models/*
 !apps/backend/data/.gitkeep
 !apps/backend/models/.gitkeep
-

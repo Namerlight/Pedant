@@ -1,22 +1,19 @@
-"""Parse a source, label book dialogue by speaker, embed one chunk per paragraph, and save it to LanceDB.
-
-Adding a source happens in two steps so the UI can show progress: ``start_source``
-records it as ``processing`` straight away, then ``process_webpage``/``process_epub``
-run in the background and mark it ``done``.
-"""
-
 import os
 import random
 from urllib.request import Request, urlopen
 
+os.environ.setdefault('USE_TF', '0')
+
+from sentence_transformers import SentenceTransformer
 from character_modelling import process_characters
 from db import LanceStore
 from sources_parsing.parse_epub import EPUBParser
 from sources_parsing.parse_text import TextParser
 from sources_parsing.parse_webpage import WebpageParser
-from utilities.embeddings import embedding_model
 
 
+embedding_model_name = 'BAAI/bge-small-en-v1.5'
+embedding_model = SentenceTransformer(embedding_model_name)
 store = LanceStore()
 browser_headers = {
     'User-Agent': (
