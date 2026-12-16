@@ -14,8 +14,8 @@ export type Source = {
 // A book character with a random sample of their dialogue (see backend ingest.list_characters).
 export type Character = { name: string; line_count: number; lines: string[] }
 
-// A quote from the paragraph being written, with ModernBookNLP's speaker (null if unknown)
-// and how well it matches that speaker's style (0-1; a placeholder for now, null if no speaker).
+// A quote with ModernBookNLP's speaker and its 0-1 dialogue-style similarity score.
+// The score is null if the speaker is unknown or has no matching source dialogue.
 export type AttributedQuote = { text: string; speaker: string | null; score: number | null }
 
 // A prose description in the active paragraph that contradicts an ingested canonical source.

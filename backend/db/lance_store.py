@@ -102,6 +102,17 @@ class LanceStore:
             .to_list()
         )
 
+    def list_quotes_by_character(self, character: str) -> list[dict[str, str]]:
+        if not self.database.table_exists([quotes_table_name]):
+            return []
+        return (
+            self.database.open_table(quotes_table_name)
+            .search()
+            .where(f"character = '{self._quote(character)}'")
+            .limit(None)
+            .to_list()
+        )
+
     def _upsert(self, table_name: str, rows: list[dict]) -> None:
         if self.database.table_exists([table_name]):
             (

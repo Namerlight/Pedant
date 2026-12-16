@@ -109,6 +109,19 @@ class LanceStoreTests(unittest.TestCase):
 
         self.assertEqual(len(self.store.list_quotes('book.epub')), 15)
 
+    def test_quotes_are_listed_by_character_across_sources(self):
+        self.store.add_quotes([
+            {'id': 'source-a#0', 'source_id': 'source-a', 'character_id': '1', 'character': 'Elizabeth', 'text': 'Hello.'},
+            {'id': 'source-b#0', 'source_id': 'source-b', 'character_id': '2', 'character': 'Elizabeth', 'text': 'Again.'},
+            {'id': 'source-b#1', 'source_id': 'source-b', 'character_id': '3', 'character': 'Darcy', 'text': 'Good evening.'},
+        ])
+
+        self.assertCountEqual(
+            [quote['text'] for quote in self.store.list_quotes_by_character('Elizabeth')],
+            ['Hello.', 'Again.'],
+        )
+        self.assertEqual(self.store.list_quotes_by_character('Unknown'), [])
+
     def test_delete_source_removes_source_chunks_and_quotes(self):
         self.store.add_source({'id': 'source-a', 'kind': 'epub', 'ref': 'book.epub', 'title': 'Book A', 'status': 'done'})
         self.store.add_source({'id': 'source-b', 'kind': 'epub', 'ref': 'other.epub', 'title': 'Book B', 'status': 'done'})

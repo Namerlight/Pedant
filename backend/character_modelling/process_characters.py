@@ -1,7 +1,9 @@
 """Shared ModernBookNLP runtime for book ingestion and live writing checks."""
 
+import random
 import threading
 
+from character_modelling import dialogue_style
 from character_modelling.extract_characters import (
     clean_entity_name,
     label_paragraphs,
@@ -22,6 +24,7 @@ def load() -> None:
     """Load the ModernBookNLP model once during backend startup."""
     global booknlp
     booknlp = load_booknlp(4, 6)[0]
+    dialogue_style.load()
     model_ready.set()
 
 
@@ -109,7 +112,19 @@ def attribute(paragraphs: list[str]) -> list[dict] | None:
 
 
 def style_score(speaker: str | None, text: str) -> float | None:
-    """Placeholder: how well the line matches the speaker's existing dialogue (0-1)."""
-    if speaker is None:
+    """Compare a line with up to eight stored quotes attributed to the speaker."""
+    if speaker is None or not dialogue_style.is_ready():
         return None
-    return 0.5
+
+    from ingest import store
+
+    quotes = store.list_quotes_by_character(speaker)
+    lines = [quote['text'] for quote in quotes if quote.get('text', '').strip()]
+    if not lines:
+        return None
+
+    reference_lines = random.Random(speaker).sample(lines, min(8, len(lines)))
+    similarity = dialogue_style.mean_similarity(text, reference_lines)
+    if similarity is None:
+        return None
+    return max(0.0, min(1.0, similarity))
