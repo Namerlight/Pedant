@@ -1,6 +1,7 @@
 import argparse
 import os
 import random
+import time
 
 import torch
 import torch.nn as nn
@@ -40,6 +41,7 @@ def main(arguments: argparse.Namespace) -> None:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(arguments.seed)
 
+    print('Loading and normalizing dialogue datasets...', flush=True)
     records = list(combine_and_normalize_datasets())
     if not records:
         raise ValueError('No dialogue records were loaded from the datasets.')
@@ -61,6 +63,11 @@ def main(arguments: argparse.Namespace) -> None:
         for record in records
     ]
 
+    print(
+        f'Loaded {len(examples):,} dialogue lines across {len(speaker_ids):,} speakers.',
+        flush=True,
+    )
+    print(f'Loading tokenizer and model {arguments.model_name}...', flush=True)
     tokenizer = AutoTokenizer.from_pretrained(arguments.model_name)
     encoder = AutoModel.from_pretrained(arguments.model_name)
     model = SpeakerClassifier(encoder, len(speaker_ids))
@@ -76,17 +83,23 @@ def main(arguments: argparse.Namespace) -> None:
     loss_function = nn.CrossEntropyLoss()
 
     print(
-        f'Training on {len(examples)} dialogue lines from '
-        f'{len(speaker_ids)} dataset/work/speaker classes using {device}.'
+        f'Starting training on {device}: {len(examples):,} lines, '
+        f'{len(batches):,} batches per epoch, batch size {arguments.batch_size}.',
+        flush=True,
     )
 
+    log_interval = 100
     for epoch in range(arguments.epochs):
         model.train()
         total_loss = 0.0
         correct = 0
         example_count = 0
+        interval_loss = 0.0
+        interval_examples = 0
+        interval_started = time.monotonic()
+        epoch_started = interval_started
 
-        for texts, labels in batches:
+        for batch_index, (texts, labels) in enumerate(batches, start=1):
             encoded = tokenizer(
                 list(texts),
                 padding=True,
@@ -105,20 +118,40 @@ def main(arguments: argparse.Namespace) -> None:
             optimizer.step()
 
             batch_count = labels.size(0)
-            total_loss += loss.item() * batch_count
+            batch_loss = loss.item()
+            total_loss += batch_loss * batch_count
             correct += (logits.argmax(dim=1) == labels).sum().item()
             example_count += batch_count
+            interval_loss += batch_loss * batch_count
+            interval_examples += batch_count
+
+            if batch_index % log_interval == 0 or batch_index == len(batches):
+                interval_elapsed = time.monotonic() - interval_started
+                progress = 100 * batch_index / len(batches)
+                print(
+                    f'Epoch {epoch + 1}/{arguments.epochs} '
+                    f'batch {batch_index:,}/{len(batches):,} ({progress:.1f}%) '
+                    f'loss={interval_loss / interval_examples:.4f} '
+                    f'examples/s={interval_examples / interval_elapsed:.1f}',
+                    flush=True,
+                )
+                interval_loss = 0.0
+                interval_examples = 0
+                interval_started = time.monotonic()
 
         print(
             f'Epoch {epoch + 1}/{arguments.epochs}: '
             f'loss={total_loss / example_count:.4f}, '
-            f'training_accuracy={correct / example_count:.4f}'
+            f'training_accuracy={correct / example_count:.4f}, '
+            f'elapsed={time.monotonic() - epoch_started:.1f}s',
+            flush=True,
         )
 
+    print(f'Saving encoder and tokenizer to {arguments.output_directory}...', flush=True)
     os.makedirs(arguments.output_directory, exist_ok=True)
     model.encoder.save_pretrained(arguments.output_directory)
     tokenizer.save_pretrained(arguments.output_directory)
-    print(f'Saved dialogue embedder to {arguments.output_directory}')
+    print(f'Training complete. Saved dialogue embedder to {arguments.output_directory}.', flush=True)
 
 
 if __name__ == '__main__':
@@ -128,7 +161,7 @@ if __name__ == '__main__':
     parser.add_argument('--model-name', default=model_name)
     parser.add_argument('--output-directory', default=default_output_directory)
     parser.add_argument('--epochs', type=int, default=3)
-    parser.add_argument('--batch-size', type=int, default=8)
+    parser.add_argument('--batch-size', type=int, default=64)
     parser.add_argument('--max-length', type=int, default=256)
     parser.add_argument('--learning-rate', type=float, default=2e-5)
     parser.add_argument('--seed', type=int, default=42)
