@@ -1,9 +1,10 @@
-// Highlights checked dialogue in the editor with ProseMirror decorations: they are drawn over
-// the text but are not part of the document, so they don't change the saved text or undo history.
-// Each highlight remembers its speaker and score, and the Feedback panel lists them all.
+// Marks checked dialogue with ProseMirror decorations, which don't change saved text or undo
+// history. Only low-similarity quotes are visibly highlighted; the Feedback panel lists all.
 import { Extension } from '@tiptap/core'
 import { EditorState, Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+
+const lowSimilarityThreshold = 0.9
 
 export type HighlightedQuote = {
   from: number
@@ -32,14 +33,18 @@ export const DialogueHighlight = Extension.create({
             highlights = highlights.map(tr.mapping, tr.doc)
             const update: HighlightUpdate | undefined = tr.getMeta(dialogueHighlightKey)
             if (!update) return highlights
-            const added = update.quotes.map((quote) =>
-              Decoration.inline(
+            const added = update.quotes.map((quote) => {
+              const isLowSimilarity =
+                quote.score !== null && quote.score < lowSimilarityThreshold
+              return Decoration.inline(
                 quote.from,
                 quote.to,
-                { class: 'dialogue-highlight' },
+                {
+                  class: isLowSimilarity ? 'dialogue-highlight' : 'dialogue-quote'
+                },
                 { speaker: quote.speaker, score: quote.score }
               )
-            )
+            })
             return highlights.remove(highlights.find(update.from, update.to)).add(tr.doc, added)
           }
         },
@@ -51,7 +56,7 @@ export const DialogueHighlight = Extension.create({
   }
 })
 
-// Every highlighted quote in document order, with its current text.
+// Every attributed quote in document order, including quotes without a visible highlight.
 export function listHighlights(state: EditorState): AttributedQuote[] {
   return dialogueHighlightKey
     .getState(state)!

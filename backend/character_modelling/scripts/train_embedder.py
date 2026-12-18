@@ -1,8 +1,6 @@
 import argparse
-import logging
 import os
 import random
-import sys
 import time
 
 import torch
@@ -16,7 +14,7 @@ from character_modelling.data.dataset_processing import combine_and_normalize_da
 
 model_name = 'answerdotai/ModernBERT-base'
 validation_fraction = 0.1
-default_output_directory = os.path.join(
+output_directory = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'output',
     'dialogue_embedder',
@@ -104,31 +102,6 @@ def evaluate(
     return total_loss / example_count, correct / example_count
 
 
-def configure_logger(output_directory: str) -> logging.Logger:
-    os.makedirs(output_directory, exist_ok=True)
-    logger = logging.getLogger('dialogue_embedder_training')
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    for handler in logger.handlers[:]:
-        logger.removeHandler(handler)
-        handler.close()
-
-    formatter = logging.Formatter(
-        '%(asctime)s %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S',
-    )
-    file_handler = logging.FileHandler(
-        os.path.join(output_directory, 'training.log'),
-        mode='a',
-        encoding='utf-8',
-    )
-    console_handler = logging.StreamHandler(sys.stdout)
-    for handler in (file_handler, console_handler):
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-    return logger
-
-
 def save_encoder(
     model: SpeakerClassifier,
     tokenizer: AutoTokenizer,
@@ -147,26 +120,21 @@ def main(arguments: argparse.Namespace) -> None:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(arguments.seed)
 
-    logger = configure_logger(arguments.output_directory)
+    os.makedirs(arguments.output_directory, exist_ok=True)
     run_id = time.strftime('%Y%m%d-%H%M%S')
     checkpoint_directory = os.path.join(
         arguments.output_directory,
         'checkpoints',
         run_id,
     )
-    logger.info(
-        'Starting run: epochs=%d, batch_size=%d, learning_rate=%g, '
-        'checkpoint_interval=%d, seed=%d',
-        arguments.epochs,
-        arguments.batch_size,
-        arguments.learning_rate,
-        arguments.checkpoint_interval,
-        arguments.seed,
+    print(
+        f'Starting run: epochs={arguments.epochs}, batch_size={arguments.batch_size}, '
+        f'learning_rate={arguments.learning_rate:g}, '
+        f'checkpoint_interval={arguments.checkpoint_interval}, seed={arguments.seed}'
     )
-    logger.info('Checkpoint snapshots will be saved under %s', checkpoint_directory)
-    logger.info('Training log: %s', os.path.join(arguments.output_directory, 'training.log'))
+    print(f'Checkpoint snapshots will be saved under {checkpoint_directory}')
 
-    logger.info('Loading and normalizing dialogue datasets...')
+    print('Loading and normalizing dialogue datasets...')
     records = list(combine_and_normalize_datasets())
     if not records:
         raise ValueError('No dialogue records were loaded from the datasets.')
@@ -204,7 +172,7 @@ def main(arguments: argparse.Namespace) -> None:
             'No validation lines belong to speakers represented in the training split.'
         )
 
-    logger.info(
+    print(
         f'Loaded {len(training_records):,} training lines across {len(speaker_ids):,} speakers; '
         f'{len(validation_records):,} validation lines across '
         f'{len(validation_examples):,} classifiable lines.'
@@ -220,19 +188,17 @@ def main(arguments: argparse.Namespace) -> None:
                 {'training': 0, 'validation': 0},
             )
             counts[split_name] += 1
-    logger.info(
-        'Dataset split (training/validation): '
-        + ', '.join(
-            f'{dataset} {counts["training"]:,}/{counts["validation"]:,}'
-            for dataset, counts in sorted(split_counts.items())
-        )
+    split_summary = ', '.join(
+        f'{dataset} {counts["training"]:,}/{counts["validation"]:,}'
+        for dataset, counts in sorted(split_counts.items())
     )
+    print(f'Dataset split (training/validation): {split_summary}')
     if unseen_validation_speakers:
-        logger.info(
+        print(
             f'Excluded {unseen_validation_lines:,} validation lines from '
             f'{len(unseen_validation_speakers):,} speakers absent from training.'
         )
-    logger.info('Loading tokenizer and model %s...', arguments.model_name)
+    print(f'Loading tokenizer and model {arguments.model_name}...')
     tokenizer = AutoTokenizer.from_pretrained(arguments.model_name)
     encoder = AutoModel.from_pretrained(arguments.model_name)
     model = SpeakerClassifier(encoder, len(speaker_ids))
@@ -247,7 +213,7 @@ def main(arguments: argparse.Namespace) -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=arguments.learning_rate)
     loss_function = nn.CrossEntropyLoss()
 
-    logger.info(
+    print(
         f'Starting training on {device}: {len(examples):,} lines, '
         f'{len(batches):,} batches per epoch, batch size {arguments.batch_size}.'
     )
@@ -297,7 +263,7 @@ def main(arguments: argparse.Namespace) -> None:
             if batch_index % log_interval == 0 or batch_index == len(batches):
                 interval_elapsed = time.monotonic() - interval_started
                 progress = 100 * batch_index / len(batches)
-                logger.info(
+                print(
                     f'Epoch {epoch + 1}/{arguments.epochs} '
                     f'batch {batch_index:,}/{len(batches):,} ({progress:.1f}%) '
                     f'loss={interval_loss / interval_examples:.4f} '
@@ -309,14 +275,14 @@ def main(arguments: argparse.Namespace) -> None:
                 interval_correct = 0
                 interval_started = time.monotonic()
 
-        logger.info(
+        print(
             f'Epoch {epoch + 1}/{arguments.epochs}: '
             f'loss={total_loss / example_count:.4f}, '
             f'training_accuracy={correct / example_count:.4f}, '
             f'elapsed={time.monotonic() - epoch_started:.1f}s'
         )
 
-        logger.info('Running validation on %s lines...', f'{len(validation_examples):,}')
+        print(f'Running validation on {len(validation_examples):,} lines...')
         validation_started = time.monotonic()
         validation_loss, validation_accuracy = evaluate(
             model,
@@ -327,7 +293,7 @@ def main(arguments: argparse.Namespace) -> None:
             arguments.max_length,
             loss_function,
         )
-        logger.info(
+        print(
             f'Validation: loss={validation_loss:.4f}, '
             f'accuracy={validation_accuracy:.4f}, '
             f'elapsed={time.monotonic() - validation_started:.1f}s'
@@ -338,22 +304,19 @@ def main(arguments: argparse.Namespace) -> None:
                 checkpoint_directory,
                 f'epoch-{epoch + 1:02d}',
             )
-            logger.info('Saving epoch checkpoint to %s...', epoch_checkpoint)
+            print(f'Saving epoch checkpoint to {epoch_checkpoint}...')
             save_encoder(model, tokenizer, epoch_checkpoint, arguments.max_length)
 
         if validation_loss < best_validation_loss:
             best_validation_loss = validation_loss
             best_epoch = epoch + 1
-            logger.info('Saving best encoder to %s...', arguments.output_directory)
+            print(f'Saving best encoder to {arguments.output_directory}...')
             save_encoder(model, tokenizer, arguments.output_directory, arguments.max_length)
 
-    logger.info(
+    print(
         f'Training complete. Best validation loss={best_validation_loss:.4f} '
         f'at epoch {best_epoch}; saved to {arguments.output_directory}.'
     )
-    for handler in logger.handlers[:]:
-        logger.removeHandler(handler)
-        handler.close()
 
 
 if __name__ == '__main__':
