@@ -62,11 +62,13 @@ parse_webpage.py are used to parse any in-
 put URLs or .epub files. Both of these use
 BeautifulSoup4 to parse the HTML and XML
 code.
+
 The parsed text is chunked at the paragraph level.
 If there are no paragraphs that can be extracted,
 then we chunk every 5 sentences instead. After
 chunking we use BAAI/bge-small-en-v1.5 as an
-embedding model (discussed further in Section 1.1.
+embedding model.
+
 Once it is embedded, it is stored in a LanceDB
 database. This is stored locally, not remotely. The
 database has three tables, and the schema is shown
@@ -74,14 +76,15 @@ in Figure 1. At the moment, we actually only use
 the Quotes table for the most part, since we do not
 need to retrieve non-dialogue passages and text yet
 in the current iteration.
+
 The embedded chunks are also stored with a
 lot of metadata. For the text chunks, we store the
 paragraph indexes, any keywords in the text, and a
 list of the speakers associated with any dialogue in
 that chunk. The keywords part is actually blank at
 this time, as we’re not doing keyword extraction yet.
-The speakers are extracted by ModernBookNLP
-(Michel et al., 2026).
+The speakers are extracted by ModernBookNLP.
+
 ModernBookNLP can extract all the lines of dia-
 logue and label each one with a character. For an
 80,000 word book, it can do so in approximately
